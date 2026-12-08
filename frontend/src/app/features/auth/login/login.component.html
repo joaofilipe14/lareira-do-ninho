@@ -1,0 +1,45 @@
+<div class="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100 p-4">
+  <form (ngSubmit)="entrar()" class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-8 shadow-xl space-y-6">
+    <div class="flex flex-col items-center text-center">
+      <img src="logo.jpg" alt="Logo Lareira do Ninho" class="w-24 h-24 mb-3 rounded-full border border-slate-800 shadow-lg object-cover" />
+      <h1 class="text-2xl font-bold text-amber-400 tracking-tight">Lareira do Ninho</h1>
+      <p class="text-xs text-slate-400 mt-1">Finanças em Família • Gestão do Agregado</p>
+    </div>
+
+    <div class="space-y-4">
+      <div class="space-y-1">
+        <label class="text-xs font-medium text-slate-300">Email</label>
+        <input
+          type="email"
+          [(ngModel)]="email"
+          name="email"
+          required
+          placeholder="joao@lareiradoninho.local"
+          class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400" />
+      </div>
+
+      <div class="space-y-1">
+        <label class="text-xs font-medium text-slate-300">Password</label>
+        <input
+          type="password"
+          [(ngModel)]="password"
+          name="password"
+          required
+          class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-400 focus:ring-1 focus:ring-amber-400" />
+      </div>
+    </div>
+
+    @if (erro()) {
+    <p class="text-xs text-rose-400 bg-rose-950/50 border border-rose-800 rounded-lg p-2.5 text-center">
+      {{ erro() }}
+    </p>
+    }
+
+    <button
+      type="submit"
+      [disabled]="loading()"
+      class="w-full bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-bold py-2.5 rounded-lg transition-all cursor-pointer shadow-md shadow-amber-500/10">
+      {{ loading() ? 'A entrar...' : 'Entrar' }}
+    </button>
+  </form>
+</div>

@@ -1,0 +1,192 @@
+<div class="min-h-screen flex flex-col md:flex-row bg-slate-950 text-slate-100">
+  <app-sidebar class="md:w-64 md:shrink-0" />
+
+  <div class="flex-1 flex flex-col min-w-0">
+    <header class="border-b border-slate-800 bg-slate-900/50 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-slate-50">Orçamentos Mensais</h1>
+        <p class="text-[11px] text-slate-400">Limites por categoria e tetos dedicados para lazer e Pokémon</p>
+      </div>
+      <div class="flex items-center space-x-3 md:hidden">
+        <button (click)="auth.logout()" class="text-xs text-slate-400 hover:text-rose-400 cursor-pointer">Sair</button>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6">
+      @if (mensagem()) {
+      <div class="bg-emerald-950/50 border border-emerald-800 text-emerald-300 text-xs rounded-xl p-3">
+        {{ mensagem() }}
+      </div>
+      }
+      @if (erro()) {
+      <div class="bg-rose-950/50 border border-rose-800 text-rose-300 text-xs rounded-xl p-3">
+        {{ erro() }}
+      </div>
+      }
+
+      @if (loading()) {
+      <p class="text-sm text-slate-400 py-10 text-center">A calcular gastos do mês...</p>
+      } @else {
+      @if (orcamentos().length > 0) {
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-100">Orçado vs. Real por categoria (mês de referência)</h2>
+            <p class="text-[11px] text-slate-400">
+              Total gasto: <strong class="text-slate-200">{{ resumoGlobal().totalGasto | number:'1.2-2' }} €</strong>
+              @if (resumoGlobal().totalLimite > 0) {
+              <span>
+                • Total orçamentado: <strong class="text-slate-200">{{ resumoGlobal().totalLimite | number:'1.2-2' }} €</strong>
+                ({{ resumoGlobal().pctGlobal | number:'1.0-1' }}%)
+              </span>
+              }
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-400">
+            <span class="flex items-center gap-1.5">
+              <span class="w-3 h-1.5 rounded-full bg-slate-500 inline-block"></span>
+              Limite
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="w-3 h-1.5 rounded-full bg-amber-400 inline-block"></span>
+              Gasto real
+            </span>
+            <span class="flex items-center gap-1.5">
+              <span class="w-3 h-1.5 rounded-full bg-rose-500 inline-block"></span>
+              Acima do limite
+            </span>
+          </div>
+        </div>
+
+        <div class="space-y-3.5">
+          @for (cat of orcamentos(); track cat.categoriaId) {
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2 h-2 rounded-full shrink-0" [style.backgroundColor]="cat.corHex"></span>
+                <span class="font-medium text-slate-200 truncate">{{ cat.nome }}</span>
+                @if (cat.ignorarAlertasDesvio) {
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-950/70 text-amber-300 border border-amber-800/60 shrink-0">
+                  Sem alerta
+                </span>
+                }
+              </div>
+              <div class="text-[11px] text-slate-400 shrink-0">
+                <strong [class]="cat.ultrapassado ? 'text-rose-400' : 'text-slate-200'">
+                  {{ cat.gastoMes | number:'1.2-2' }} €
+                </strong>
+                @if (cat.limiteMensal !== null && cat.limiteMensal > 0) {
+                <span> / {{ cat.limiteMensal | number:'1.2-2' }} €</span>
+                } @else {
+                <span> (sem limite)</span>
+                }
+              </div>
+            </div>
+
+            <div class="relative w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+              @if (cat.limiteMensal !== null && cat.limiteMensal > 0) {
+              <div
+                class="absolute inset-y-0 left-0 bg-slate-600/45 rounded-full"
+                [style.width]="larguraRelativa(cat.limiteMensal, resumoGlobal().maxEscala)">
+              </div>
+              }
+              <div
+                class="relative h-full rounded-full transition-all duration-300"
+                [style.width]="larguraRelativa(cat.gastoMes, resumoGlobal().maxEscala)"
+                [style.backgroundColor]="cat.ultrapassado ? '#f43f5e' : cat.corHex">
+              </div>
+            </div>
+          </div>
+          }
+        </div>
+      </section>
+      }
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        @for (item of orcamentos(); track item.categoriaId) {
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <div class="flex items-start justify-between gap-2">
+            <div class="space-y-1">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full shrink-0" [style.backgroundColor]="item.corHex"></span>
+                <h2 class="text-sm font-bold text-slate-100">{{ item.nome }}</h2>
+                @if (item.ignorarAlertasDesvio) {
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800/70">
+                  Sem alerta de desvio
+                </span>
+                }
+              </div>
+              <p class="text-xs text-slate-400">
+                Gasto este mês: <strong class="text-slate-200">{{ item.gastoMes | number:'1.2-2' }} €</strong>
+                @if (item.limiteMensal !== null && item.limiteMensal > 0) {
+                <span> / {{ item.limiteMensal | number:'1.2-2' }} €</span>
+                } @else {
+                <span> (sem limite)</span>
+                }
+              </p>
+            </div>
+
+            @if (item.limiteMensal !== null && item.limiteMensal > 0) {
+            <span
+              class="text-xs font-bold px-2 py-0.5 rounded"
+              [class]="item.ultrapassado ? 'bg-rose-950 text-rose-400 border border-rose-800' : 'bg-slate-800 text-slate-300'">
+              {{ item.percentagemUsada | number:'1.0-1' }}%
+            </span>
+            }
+          </div>
+
+          @if (item.limiteMensal !== null && item.limiteMensal > 0) {
+          <div class="space-y-1">
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+              <div
+                class="h-full rounded-full transition-all duration-300"
+                [style.width]="larguraBarra(item.percentagemUsada)"
+                [style.backgroundColor]="item.ultrapassado ? '#f43f5e' : item.corHex">
+              </div>
+            </div>
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>
+                @if (item.restante >= 0) {
+                  Resta {{ item.restante | number:'1.2-2' }} €
+                } @else {
+                  Acima do limite em {{ (-item.restante) | number:'1.2-2' }} €
+                }
+              </span>
+            </div>
+          </div>
+          }
+
+          <div class="pt-3 border-t border-slate-800/80 flex flex-wrap items-end justify-between gap-3">
+            <div class="flex-1 min-w-[130px]">
+              <label class="text-[10px] text-slate-400 block mb-1">Limite mensal (€)</label>
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                placeholder="Sem limite"
+                [(ngModel)]="limitesEdicao[item.categoriaId]"
+                class="w-full rounded-lg bg-slate-800 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100" />
+            </div>
+
+            <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer pb-1">
+              <input
+                type="checkbox"
+                [(ngModel)]="ignorarEdicao[item.categoriaId]"
+                class="rounded bg-slate-800 border-slate-700" />
+              <span>Fora dos alertas</span>
+            </label>
+
+            <button
+              (click)="guardar(item)"
+              [disabled]="gravandoId() === item.categoriaId"
+              class="bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 text-xs font-semibold px-3 py-1.5 rounded-lg transition cursor-pointer">
+              {{ gravandoId() === item.categoriaId ? 'A guardar...' : 'Guardar' }}
+            </button>
+          </div>
+        </div>
+        }
+      </div>
+      }
+    </main>
+  </div>
+</div>

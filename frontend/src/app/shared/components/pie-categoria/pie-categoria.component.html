@@ -1,0 +1,33 @@
+@if (fatias().length === 0) {
+<div class="py-10 text-center text-xs text-slate-400">
+  Sem despesas registadas neste período.
+</div>
+} @else {
+<div class="flex flex-col sm:flex-row items-center gap-6">
+  <svg viewBox="0 0 180 180" class="w-44 h-44 shrink-0">
+    @for (f of fatias(); track f.categoriaId) {
+    <path
+      [attr.d]="f.pathD"
+      [attr.fill]="f.corHex"
+      stroke="#0f172a"
+      stroke-width="1.5"
+      class="transition-opacity hover:opacity-85">
+      <title>{{ f.nome }}: {{ f.valor | number:'1.2-2' }} € ({{ f.percentagem | number:'1.0-1' }}%)</title>
+    </path>
+    }
+  </svg>
+
+  <div class="flex-1 w-full space-y-2 max-h-48 overflow-y-auto pr-1">
+    @for (f of fatias(); track f.categoriaId) {
+    <div class="flex items-center justify-between text-xs gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="w-2.5 h-2.5 rounded-full shrink-0" [style.backgroundColor]="f.corHex"></span>
+        <span class="text-slate-200 truncate">{{ f.nome }}</span>
+        <span class="text-[10px] text-slate-400 shrink-0">{{ f.percentagem | number:'1.0-1' }}%</span>
+      </div>
+      <span class="font-semibold text-slate-100 shrink-0">{{ f.valor | number:'1.2-2' }} €</span>
+    </div>
+    }
+  </div>
+</div>
+}

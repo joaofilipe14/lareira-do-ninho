@@ -1,0 +1,167 @@
+<div class="min-h-screen flex flex-col md:flex-row bg-slate-950 text-slate-100">
+  <app-sidebar class="md:w-64 md:shrink-0" />
+
+  <div class="flex-1 flex flex-col min-w-0">
+    <header class="border-b border-slate-800 bg-slate-900/50 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-slate-50">Contas e Aforro</h1>
+        <p class="text-[11px] text-slate-400">Gerir saldos manuais (Certificados de Aforro, Revolut, Moey) e visibilidade</p>
+      </div>
+      <div class="flex items-center space-x-3 md:hidden">
+        <span class="text-xs text-slate-400">{{ auth.user()?.nome }}</span>
+        <button (click)="auth.logout()" class="text-xs text-slate-400 hover:text-rose-400 cursor-pointer">Sair</button>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-5xl w-full mx-auto p-4 sm:p-6 space-y-6">
+      @if (mensagem()) {
+      <div class="bg-emerald-950/50 border border-emerald-800 text-emerald-300 text-xs rounded-xl p-3">
+        {{ mensagem() }}
+      </div>
+      }
+      @if (erro()) {
+      <div class="bg-rose-950/50 border border-rose-800 text-rose-300 text-xs rounded-xl p-3">
+        {{ erro() }}
+      </div>
+      }
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Formulário Nova Conta Manual -->
+        <form (ngSubmit)="criarContaManual()" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 h-fit">
+          <h2 class="text-base font-bold text-slate-50">Nova Conta Manual</h2>
+
+          <div class="space-y-1">
+            <label class="text-xs text-slate-400">Nome (ex.: Certificados de Aforro)</label>
+            <input type="text" [(ngModel)]="nome" name="nome" required
+                   class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="text-xs text-slate-400">Entidade / Banco</label>
+              <select [(ngModel)]="banco" name="banco"
+                      class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm">
+                <option value="AFORRO">Aforro / IGCP</option>
+                <option value="CGD">CGD</option>
+                <option value="REVOLUT">Revolut</option>
+                <option value="MOEY">Moey</option>
+                <option value="OUTRO">Outro</option>
+              </select>
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-xs text-slate-400">Tipo</label>
+              <select [(ngModel)]="tipo" name="tipo"
+                      class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm">
+                <option value="AFORRO">Aforro</option>
+                <option value="POUPANCA">Poupança</option>
+                <option value="CORRENTE">Corrente</option>
+                <option value="INVESTIMENTO">Investimento</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="space-y-1">
+              <label class="text-xs text-slate-400">Saldo atual (€)</label>
+              <input type="number" step="0.01" [(ngModel)]="saldoInicial" name="saldoInicial" required
+                     class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm" />
+            </div>
+
+            <div class="space-y-1">
+              <label class="text-xs text-slate-400">Data do saldo</label>
+              <input type="date" [(ngModel)]="dataSaldo" name="dataSaldo" required
+                     class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <label class="text-xs text-slate-400">Visibilidade</label>
+            <select [(ngModel)]="visibilidade" name="visibilidade"
+                    class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm">
+              <option value="PARTILHADO">Partilhado</option>
+              <option value="SO_SALDO">Só saldo</option>
+              <option value="OCULTA">Oculta</option>
+              <option value="OCULTA_ATE_DATA">Oculta até uma data</option>
+            </select>
+          </div>
+
+          @if (visibilidade === 'OCULTA_ATE_DATA') {
+          <div class="space-y-1">
+            <label class="text-xs text-slate-400">Visível a partir de</label>
+            <input type="date" [(ngModel)]="visivelApos" name="visivelApos"
+                   class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm" />
+          </div>
+          }
+
+          <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+            <input type="checkbox" [(ngModel)]="eConjunta" name="eConjunta" class="rounded bg-slate-800 border-slate-700" />
+            <span>Conta conjunta do agregado</span>
+          </label>
+
+          <button type="submit"
+                  class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-2.5 rounded-lg transition cursor-pointer">
+            Criar Conta Manual
+          </button>
+        </form>
+
+        <!-- Lista de Contas e Atualização de Saldo -->
+        <div class="lg:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+          <h2 class="text-base font-bold text-slate-50">Contas Ativas</h2>
+
+          @if (loading()) {
+          <p class="text-sm text-slate-400 py-8 text-center">A carregar contas...</p>
+          } @else {
+          <div class="space-y-3">
+            @for (c of contas(); track c.id) {
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="flex items-center space-x-2">
+                    <span class="font-semibold text-slate-100">{{ c.nome }}</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-amber-400 font-medium">
+                      {{ c.origem }}
+                    </span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+                      {{ c.visibilidade }}
+                    </span>
+                  </div>
+                  <p class="text-xs text-slate-400 mt-0.5">
+                    {{ c.banco }} • {{ c.tipo }} • {{ c.eConjunta ? 'Conjunta' : c.donoNome }}
+                    @if (c.dataSaldoManual) {
+                    <span> • Saldo revisto em {{ c.dataSaldoManual | date:'dd/MM/yyyy' }}</span>
+                    }
+                  </p>
+                </div>
+                <div class="text-base font-bold text-slate-50">
+                  {{ c.saldoAtual | number:'1.2-2' }} €
+                </div>
+              </div>
+
+              @if (c.origem === 'MANUAL') {
+              <div class="flex flex-wrap items-end gap-2 pt-2 border-t border-slate-800/80">
+                <div class="flex-1 min-w-[140px]">
+                  <label class="text-[10px] text-slate-400 block mb-1">Novo saldo (€)</label>
+                  <input type="number" step="0.01" [(ngModel)]="saldosEdicao[c.id]"
+                         class="w-full rounded-lg bg-slate-800 border border-slate-700 px-2.5 py-1.5 text-xs" />
+                </div>
+                <div>
+                  <label class="text-[10px] text-slate-400 block mb-1">Data</label>
+                  <input type="date" [(ngModel)]="datasEdicao[c.id]"
+                         class="rounded-lg bg-slate-800 border border-slate-700 px-2.5 py-1.5 text-xs" />
+                </div>
+                <button (click)="guardarSaldo(c)" [disabled]="gravandoId() === c.id"
+                        class="bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 text-xs font-semibold px-3.5 py-2 rounded-lg transition cursor-pointer">
+                  {{ gravandoId() === c.id ? 'A guardar...' : 'Atualizar saldo' }}
+                </button>
+              </div>
+              }
+            </div>
+            }
+          </div>
+          }
+        </div>
+      </div>
+    </main>
+  </div>
+</div>

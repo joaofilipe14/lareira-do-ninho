@@ -1,0 +1,13 @@
+@theme {
+  --color-primary: #f59e0b;
+  --color-primary-hover: #d97706;
+  --color-accent: #f97316;
+  --color-surface: #0f172a;
+  --color-background: #020617;
+}
+
+body {
+  background-color: var(--color-background);
+  color: #f8fafc;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}

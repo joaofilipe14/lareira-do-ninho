@@ -1,0 +1,375 @@
+<div class="min-h-screen flex flex-col md:flex-row bg-slate-950 text-slate-100">
+  <app-sidebar class="md:w-64 md:shrink-0" />
+
+  <div class="flex-1 flex flex-col min-w-0">
+    <header class="border-b border-slate-800 bg-slate-900/50 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-slate-50">Movimentos</h1>
+        <p class="text-[11px] text-slate-400">Histórico detalhado por conta, categoria e período</p>
+      </div>
+      <div class="flex items-center space-x-3 md:hidden">
+        <button (click)="auth.logout()" class="text-xs text-slate-400 hover:text-rose-400 cursor-pointer">Sair</button>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 space-y-6">
+      <!-- Barra de Filtros -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <input
+            type="text"
+            [(ngModel)]="pesquisa"
+            (keyup.enter)="carregarMovimentos()"
+            placeholder="Pesquisar descrição..."
+            class="lg:col-span-2 rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-amber-400" />
+
+          <select
+            [(ngModel)]="contaIdFiltro"
+            (ngModelChange)="carregarMovimentos()"
+            class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-slate-100 cursor-pointer">
+            <option [ngValue]="null">Todas as contas</option>
+            @for (c of contas(); track c.id) {
+            <option [ngValue]="c.id">{{ c.nome }}</option>
+            }
+          </select>
+
+          <select
+            [(ngModel)]="categoriaIdFiltro"
+            (ngModelChange)="carregarMovimentos()"
+            class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-slate-100 cursor-pointer">
+            <option [ngValue]="null">Todas as categorias</option>
+            @for (cat of categorias(); track cat.categoriaId) {
+            <option [ngValue]="cat.categoriaId">{{ cat.nome }}</option>
+            }
+          </select>
+
+          <select
+            [(ngModel)]="tipoFiltro"
+            (ngModelChange)="carregarMovimentos()"
+            class="rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-xs text-slate-100 cursor-pointer">
+            <option value="TODOS">Todos os tipos</option>
+            <option value="DESPESA">Despesas</option>
+            <option value="RECEITA">Receitas</option>
+            <option value="TRANSFERENCIA">Transferências</option>
+          </select>
+
+          <div class="flex gap-2">
+            <select
+              [(ngModel)]="mesFiltro"
+              (ngModelChange)="carregarMovimentos()"
+              class="flex-1 rounded-lg bg-slate-800 border border-slate-700 px-2 py-2 text-xs text-slate-100 cursor-pointer">
+              <option [ngValue]="null">Ano todo</option>
+              @for (m of meses; track m.valor) {
+              <option [ngValue]="m.valor">{{ m.nome }}</option>
+              }
+            </select>
+
+            <select
+              [(ngModel)]="anoFiltro"
+              (ngModelChange)="carregarMovimentos()"
+              class="w-20 rounded-lg bg-slate-800 border border-slate-700 px-2 py-2 text-xs text-slate-100 cursor-pointer">
+              <option [ngValue]="null">Todos</option>
+              @for (a of anos; track a) {
+              <option [ngValue]="a">{{ a }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <span class="text-[11px] text-slate-400">
+            {{ movimentos().length }} movimento(s) apresentado(s)
+          </span>
+          <button
+            (click)="limparFiltros()"
+            class="text-xs text-amber-400 hover:text-amber-300 cursor-pointer">
+            Limpar filtros
+          </button>
+        </div>
+      </section>
+
+      <!-- Gráfico Entradas vs. Saídas (reativo aos filtros) -->
+      @if (!loading() && movimentos().length > 0) {
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-100">Entradas vs. Saídas (filtro atual)</h2>
+            <p class="text-[11px] text-slate-400">
+              Calculado sobre os {{ movimentos().length }} movimento(s) filtrados
+            </p>
+          </div>
+          <div class="text-xs font-semibold" [class]="resumoFluxo().balanco >= 0 ? 'text-emerald-400' : 'text-rose-400'">
+            Balanço: {{ resumoFluxo().balanco > 0 ? '+' : '' }}{{ resumoFluxo().balanco | number:'1.2-2' }} €
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-slate-800/60 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">Entradas</div>
+            <div class="text-sm font-bold text-emerald-400 mt-0.5">
+              +{{ resumoFluxo().entradas | number:'1.2-2' }} €
+            </div>
+          </div>
+
+          <div class="bg-slate-800/60 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">Saídas</div>
+            <div class="text-sm font-bold text-rose-400 mt-0.5">
+              -{{ resumoFluxo().saidas | number:'1.2-2' }} €
+            </div>
+          </div>
+
+          <div class="bg-slate-800/60 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">Diferença</div>
+            <div class="text-sm font-bold mt-0.5" [class]="resumoFluxo().balanco >= 0 ? 'text-emerald-300' : 'text-rose-300'">
+              {{ resumoFluxo().balanco > 0 ? '+' : '' }}{{ resumoFluxo().balanco | number:'1.2-2' }} €
+            </div>
+          </div>
+
+          <div class="bg-slate-800/60 border border-slate-800 rounded-xl p-3">
+            <div class="text-[11px] text-slate-400">Transferências</div>
+            <div class="text-sm font-bold text-sky-400 mt-0.5">
+              {{ resumoFluxo().transferencias | number:'1.2-2' }} €
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-1">
+          <!-- Barra Entradas -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300 font-medium">Entradas</span>
+              <span class="text-emerald-400 font-semibold">+{{ resumoFluxo().entradas | number:'1.2-2' }} €</span>
+            </div>
+            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+              <div
+                class="h-full bg-emerald-500 rounded-full transition-all duration-300"
+                [style.width]="larguraFluxo(resumoFluxo().entradas, resumoFluxo().maxEscala)">
+              </div>
+            </div>
+          </div>
+
+          <!-- Barra Saídas -->
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300 font-medium">Saídas</span>
+              <span class="text-rose-400 font-semibold">-{{ resumoFluxo().saidas | number:'1.2-2' }} €</span>
+            </div>
+            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+              <div
+                class="h-full bg-rose-500 rounded-full transition-all duration-300"
+                [style.width]="larguraFluxo(resumoFluxo().saidas, resumoFluxo().maxEscala)">
+              </div>
+            </div>
+          </div>
+
+          <!-- Barra Transferências (quando existirem no filtro) -->
+          @if (resumoFluxo().transferencias > 0) {
+          <div class="space-y-1">
+            <div class="flex justify-between text-xs">
+              <span class="text-slate-300 font-medium">Transferências internas</span>
+              <span class="text-sky-400 font-semibold">{{ resumoFluxo().transferencias | number:'1.2-2' }} €</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+              <div
+                class="h-full bg-sky-500 rounded-full transition-all duration-300"
+                [style.width]="larguraFluxo(resumoFluxo().transferencias, resumoFluxo().maxEscala)">
+              </div>
+            </div>
+          </div>
+          }
+
+          <!-- Proporção direta Entradas vs. Saídas -->
+          @if (resumoFluxo().entradas + resumoFluxo().saidas > 0) {
+          <div class="pt-1 space-y-1">
+            <div class="flex justify-between text-[11px] text-slate-400">
+              <span>Entradas: {{ resumoFluxo().pctEntradas | number:'1.0-1' }}%</span>
+              <span>Saídas: {{ resumoFluxo().pctSaidas | number:'1.0-1' }}%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden flex">
+              <div
+                class="h-full bg-emerald-500 transition-all duration-300"
+                [style.width.%]="resumoFluxo().pctEntradas">
+              </div>
+              <div
+                class="h-full bg-rose-500 transition-all duration-300"
+                [style.width.%]="resumoFluxo().pctSaidas">
+              </div>
+            </div>
+          </div>
+          }
+        </div>
+      </section>
+      }
+
+      @if (mensagem()) {
+      <div class="bg-emerald-950/50 border border-emerald-800 text-emerald-300 text-xs rounded-xl p-3">
+        {{ mensagem() }}
+      </div>
+      }
+
+      <!-- Painel de Divisão de Movimento -->
+      @if (transacaoEmDivisao(); as orig) {
+      <section class="bg-slate-900 border border-amber-500/40 rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-100">Dividir movimento</h2>
+            <p class="text-xs text-slate-400">
+              {{ orig.descricao }} ({{ orig.data | date:'dd/MM/yyyy' }}) • Total:
+              <strong class="text-slate-200">{{ orig.valor | number:'1.2-2' }} €</strong>
+            </p>
+          </div>
+          <button
+            (click)="cancelarDivisao()"
+            class="text-xs text-slate-400 hover:text-slate-200 cursor-pointer">
+            Cancelar
+          </button>
+        </div>
+
+        <div class="space-y-2.5">
+          @for (p of parcelasEdicao; track $index) {
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-800/60 p-2.5 rounded-xl">
+            <div class="sm:col-span-4">
+              <label class="text-[10px] text-slate-400 block mb-0.5">Categoria</label>
+              <select
+                [(ngModel)]="p.categoriaId"
+                class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100 cursor-pointer">
+                @for (cat of categorias(); track cat.categoriaId) {
+                <option [ngValue]="cat.categoriaId">{{ cat.nome }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="text-[10px] text-slate-400 block mb-0.5">Valor (€)</label>
+              <input
+                type="number"
+                step="0.01"
+                [(ngModel)]="p.valor"
+                (ngModelChange)="aoAlterarValorParcela($index, $event)"
+                class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100" />
+            </div>
+
+            <div class="sm:col-span-3">
+              <label class="text-[10px] text-slate-400 block mb-0.5">Descrição</label>
+              <input
+                type="text"
+                [(ngModel)]="p.descricao"
+                class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="text-[10px] text-slate-400 block mb-0.5">Etiquetas</label>
+              <input
+                type="text"
+                [(ngModel)]="p.etiquetas"
+                placeholder="ex: pokemon"
+                class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100" />
+            </div>
+
+            <div class="sm:col-span-1 flex justify-end pt-4 sm:pt-0">
+              @if (parcelasEdicao.length > 2) {
+              <button
+                (click)="removerParcela($index)"
+                class="text-xs text-rose-400 hover:text-rose-300 px-2 py-1 cursor-pointer">
+                ✕
+              </button>
+              }
+            </div>
+          </div>
+          }
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
+          <div class="flex items-center gap-4">
+            <button
+              (click)="adicionarParcela()"
+              class="text-xs text-amber-400 hover:text-amber-300 cursor-pointer">
+              + Adicionar parcela
+            </button>
+            <span class="text-xs" [class]="diferencaDivisao() === 0 ? 'text-emerald-400' : 'text-rose-400'">
+              Por alocar: <strong>{{ diferencaDivisao() | number:'1.2-2' }} €</strong>
+            </span>
+          </div>
+
+          <button
+            (click)="confirmarDivisao()"
+            [disabled]="diferencaDivisao() !== 0 || aDividir()"
+            class="bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 text-xs font-semibold px-4 py-2 rounded-lg transition cursor-pointer">
+            {{ aDividir() ? 'A dividir...' : 'Confirmar divisão' }}
+          </button>
+        </div>
+      </section>
+      }
+
+      <!-- Lista de Movimentos -->
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6">
+        @if (erro()) {
+        <p class="text-xs text-rose-400 py-6 text-center">{{ erro() }}</p>
+        } @else if (loading()) {
+        <p class="text-sm text-slate-400 py-10 text-center">A carregar movimentos...</p>
+        } @else if (movimentos().length === 0) {
+        <p class="text-sm text-slate-400 py-10 text-center">Nenhum movimento encontrado com estes filtros.</p>
+        } @else {
+        <div class="divide-y divide-slate-800/70">
+          @for (t of movimentos(); track t.id) {
+          <div class="py-3.5 flex items-center justify-between gap-4 hover:bg-slate-800/20 px-2 rounded-lg transition">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-medium text-slate-100 truncate">{{ t.descricao }}</span>
+                <span
+                  [style.color]="t.categoriaCor"
+                  [style.borderColor]="t.categoriaCor + '55'"
+                  [style.backgroundColor]="t.categoriaCor + '18'"
+                  class="text-[10px] border px-1.5 py-0.5 rounded font-medium shrink-0">
+                  {{ t.categoriaNome }}
+                </span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">
+                  {{ t.tipoMovimento }}
+                </span>
+                @if (t.etiquetas) {
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-950/60 text-amber-300 border border-amber-800/60 shrink-0">
+                  {{ t.etiquetas }}
+                </span>
+                }
+              </div>
+              <div class="text-[11px] text-slate-400 flex flex-wrap items-center gap-2">
+                <span>{{ t.data | date:'dd/MM/yyyy' }}</span>
+                <span>•</span>
+                <span>{{ t.contaNome }}</span>
+                <span>•</span>
+                <span>{{ t.pagadorNome }}</span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+              <span
+                class="text-sm font-bold"
+                [class]="t.tipoMovimento === 'RECEITA' ? 'text-emerald-400' : (t.tipoMovimento === 'TRANSFERENCIA' ? 'text-sky-400' : 'text-slate-100')">
+                {{ t.tipoMovimento === 'RECEITA' && t.valor > 0 ? '+' : '' }}{{ t.valor | number:'1.2-2' }} €
+              </span>
+
+              <select
+                [ngModel]="t.categoriaId"
+                (ngModelChange)="onAlterarCategoria(t, $event)"
+                [disabled]="aAtualizarCategoriaId() === t.id"
+                aria-label="Alterar categoria"
+                class="rounded-lg bg-slate-800 border border-slate-700 px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-amber-400 cursor-pointer max-w-[160px]">
+                @for (cat of categorias(); track cat.categoriaId) {
+                <option [ngValue]="cat.categoriaId">{{ cat.nome }}</option>
+                }
+              </select>
+
+              <button
+                (click)="abrirDivisao(t)"
+                class="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-400 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                Dividir
+              </button>
+            </div>
+          </div>
+          }
+        </div>
+        }
+      </section>
+    </main>
+  </div>
+</div>

@@ -1,0 +1,254 @@
+<div class="min-h-screen flex flex-col md:flex-row bg-slate-950 text-slate-100">
+  <app-sidebar class="md:w-64 md:shrink-0" />
+
+  <div class="flex-1 flex flex-col min-w-0">
+    <header class="border-b border-slate-800 bg-slate-900/50 px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-slate-50">Importar Extrato CSV</h1>
+        <p class="text-[11px] text-slate-400">Sessão iniciada como {{ auth.user()?.nome }}</p>
+      </div>
+      <div class="flex items-center space-x-3 md:hidden">
+        <button (click)="auth.logout()" class="text-xs text-slate-400 hover:text-rose-400 cursor-pointer">
+          Sair
+        </button>
+      </div>
+    </header>
+
+    <main class="flex-1 max-w-4xl w-full mx-auto p-4 sm:p-6 space-y-6">
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 max-w-xl mx-auto">
+        <div class="space-y-1">
+          <label for="contaSelect" class="text-xs text-slate-400">Conta de destino</label>
+          <select
+            id="contaSelect"
+            [ngModel]="contaId()"
+            (ngModelChange)="onContaChange($event)"
+            [disabled]="carregandoContas() || contas().length === 0"
+            class="w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-sm text-slate-100 focus:outline-none focus:border-amber-400 disabled:opacity-50 cursor-pointer">
+            @if (carregandoContas()) {
+            <option [ngValue]="null">A carregar contas...</option>
+            } @else if (contas().length === 0) {
+            <option [ngValue]="null">Nenhuma conta disponível</option>
+            } @else {
+            @for (c of contas(); track c.id) {
+            <option [ngValue]="c.id">
+              {{ c.nome }} ({{ c.banco }}) — {{ c.saldo | number:'1.2-2' }} €
+            </option>
+            }
+            }
+          </select>
+        </div>
+
+        <div class="space-y-1">
+          <label class="text-xs text-slate-400">Ficheiro CSV</label>
+          <input
+            type="file"
+            accept=".csv"
+            (change)="onFileSelected($event)"
+            class="block w-full text-sm text-slate-300 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-slate-800 file:text-amber-400 hover:file:bg-slate-700 cursor-pointer" />
+        </div>
+
+        <button
+          (click)="importar()"
+          [disabled]="!ficheiro() || contaId() === null || loading()"
+          class="w-full bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-semibold py-2.5 rounded-lg transition cursor-pointer">
+          {{ loading() ? 'A importar...' : 'Importar Movimentos' }}
+        </button>
+
+        @if (resultado(); as res) {
+        <div class="grid grid-cols-3 gap-3 pt-2 text-center">
+          <div class="bg-emerald-950/60 border border-emerald-800 rounded-xl p-3">
+            <div class="text-2xl font-bold text-emerald-400">{{ res.inseridos }}</div>
+            <div class="text-xs text-slate-400">Inseridos</div>
+          </div>
+          <div class="bg-slate-800/80 border border-slate-700 rounded-xl p-3">
+            <div class="text-2xl font-bold text-slate-300">{{ res.duplicados }}</div>
+            <div class="text-xs text-slate-400">Duplicados</div>
+          </div>
+          <div class="bg-rose-950/60 border border-rose-800 rounded-xl p-3">
+            <div class="text-2xl font-bold text-rose-400">{{ res.erros }}</div>
+            <div class="text-xs text-slate-400">Erros</div>
+          </div>
+        </div>
+
+        @if (res.saldoAtualConta !== undefined) {
+        <p class="text-xs text-slate-400 text-center pt-1">
+          Saldo atualizado da conta: <strong class="text-slate-200">{{ res.saldoAtualConta | number:'1.2-2' }} €</strong>
+        </p>
+        }
+
+        @if (res.backupFicheiro) {
+        <p class="text-[11px] text-slate-500 text-center">
+          Backup prévio: <span class="text-slate-300">{{ res.backupFicheiro }}</span>
+        </p>
+        }
+        }
+
+        @if (erro()) {
+        <p class="text-xs text-rose-400">{{ erro() }}</p>
+        }
+      </section>
+
+      @if (mensagemDivisao()) {
+      <div class="bg-emerald-950/50 border border-emerald-800 text-emerald-300 text-xs rounded-xl p-3">
+        {{ mensagemDivisao() }}
+      </div>
+      }
+
+      <!-- Painel de Divisão de Movimento -->
+      @if (transacaoEmDivisao(); as orig) {
+      <section class="bg-slate-900 border border-amber-500/40 rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold text-slate-100">Dividir movimento</h2>
+            <p class="text-xs text-slate-400">
+              {{ orig.descricao }} ({{ orig.data | date:'dd/MM/yyyy' }}) • Total:
+              <strong class="text-slate-200">{{ orig.valor | number:'1.2-2' }} €</strong>
+            </p>
+          </div>
+          <button
+            (click)="cancelarDivisao()"
+            class="text-xs text-slate-400 hover:text-slate-200 cursor-pointer">
+            Cancelar
+          </button>
+        </div>
+
+        <div class="space-y-2.5">
+          @for (p of parcelasEdicao; track $index) {
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-800/60 p-2.5 rounded-xl">
+            <div class="sm:col-span-4">
+              <label class="text-[10px] text-slate-400 block mb-0.5">Categoria</label>
+              <select
+                [(ngModel)]="p.categoriaId"
+                class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100 cursor-pointer">
+                @for (cat of categorias(); track cat.categoriaId) {
+                <option [ngValue]="cat.categoriaId">{{ cat.nome }}</option>
+                }
+              </select>
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="text-[10px] text-slate-400 block mb-0.5">Valor (€)</label>
+              <input
+                type="number"
+                step="0.01"
+                [(ngModel)]="p.valor"
+                (ngModelChange)="aoAlterarValorParcela($index, $event)"
+                class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100" />
+            </div>
+
+            <div class="sm:col-span-3">
+              <label class="text-[10px] text-slate-400 block mb-0.5">Descrição</label>
+              <input
+                type="text"
+                [(ngModel)]="p.descricao"
+                class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100" />
+            </div>
+
+            <div class="sm:col-span-2">
+              <label class="text-[10px] text-slate-400 block mb-0.5">Etiquetas</label>
+              <input
+                type="text"
+                [(ngModel)]="p.etiquetas"
+                placeholder="ex: pokemon"
+                class="w-full rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs text-slate-100" />
+            </div>
+
+            <div class="sm:col-span-1 flex justify-end pt-4 sm:pt-0">
+              @if (parcelasEdicao.length > 2) {
+              <button
+                (click)="removerParcela($index)"
+                class="text-xs text-rose-400 hover:text-rose-300 px-2 py-1 cursor-pointer">
+                ✕
+              </button>
+              }
+            </div>
+          </div>
+          }
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-800">
+          <div class="flex items-center gap-4">
+            <button
+              (click)="adicionarParcela()"
+              class="text-xs text-amber-400 hover:text-amber-300 cursor-pointer">
+              + Adicionar parcela
+            </button>
+            <span class="text-xs" [class]="diferencaDivisao() === 0 ? 'text-emerald-400' : 'text-rose-400'">
+              Por alocar: <strong>{{ diferencaDivisao() | number:'1.2-2' }} €</strong>
+            </span>
+          </div>
+
+          <button
+            (click)="confirmarDivisao()"
+            [disabled]="diferencaDivisao() !== 0 || aDividir()"
+            class="bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-slate-950 text-xs font-semibold px-4 py-2 rounded-lg transition cursor-pointer">
+            {{ aDividir() ? 'A dividir...' : 'Confirmar divisão' }}
+          </button>
+        </div>
+      </section>
+      }
+
+      <!-- Resumo dos Movimentos Inseridos -->
+      @if (inseridosLista().length > 0) {
+      <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-sm font-bold text-slate-100">Resumo dos movimentos inseridos</h2>
+            <p class="text-[11px] text-slate-400">Altera a categoria ou divide compras mistas (ex.: Continente / E.Leclerc)</p>
+          </div>
+          <a routerLink="/movimentos" class="text-xs text-amber-400 hover:text-amber-300">
+            Ver todos em Movimentos →
+          </a>
+        </div>
+
+        <div class="divide-y divide-slate-800/70">
+          @for (t of inseridosLista(); track t.id) {
+          <div class="py-3 flex items-center justify-between gap-4">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs sm:text-sm font-medium text-slate-100 truncate">{{ t.descricao }}</span>
+                <span
+                  [style.color]="t.categoriaCor"
+                  [style.borderColor]="t.categoriaCor + '55'"
+                  [style.backgroundColor]="t.categoriaCor + '18'"
+                  class="text-[10px] border px-1.5 py-0.5 rounded font-medium shrink-0">
+                  {{ t.categoriaNome }}
+                </span>
+              </div>
+              <div class="text-[11px] text-slate-400">
+                {{ t.data | date:'dd/MM/yyyy' }} • {{ t.contaNome }}
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2.5 shrink-0">
+              <span
+                class="text-xs sm:text-sm font-bold"
+                [class]="t.valor >= 0 ? 'text-emerald-400' : 'text-slate-100'">
+                {{ t.valor > 0 ? '+' : '' }}{{ t.valor | number:'1.2-2' }} €
+              </span>
+
+              <select
+                [ngModel]="t.categoriaId"
+                (ngModelChange)="onAlterarCategoria(t, $event)"
+                [disabled]="aAtualizarCategoriaId() === t.id"
+                aria-label="Alterar categoria"
+                class="rounded-lg bg-slate-800 border border-slate-700 px-2 py-1 text-xs text-slate-200 focus:outline-none focus:border-amber-400 cursor-pointer max-w-[150px]">
+                @for (cat of categorias(); track cat.categoriaId) {
+                <option [ngValue]="cat.categoriaId">{{ cat.nome }}</option>
+                }
+              </select>
+
+              <button
+                (click)="abrirDivisao(t)"
+                class="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-400 px-2.5 py-1 rounded-lg transition cursor-pointer">
+                Dividir
+              </button>
+            </div>
+          </div>
+          }
+        </div>
+      </section>
+      }
+    </main>
+  </div>
+</div>
