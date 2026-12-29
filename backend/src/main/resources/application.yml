@@ -31,11 +31,11 @@ lareira:
   backup:
     enabled: true
     directory: backups/lareira-do-ninho
-    pg-dump-command: pg_dump
+    pg-dump-command: ${PG_DUMP_COMMAND:C:/Program Files/PostgreSQL/15/bin/pg_dump.exe}
     host: ${DB_HOST:localhost}
     port: ${DB_PORT:5432}
     database: ${DB_NAME:lareira_do_ninho}
-    username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:}
+    username: ${DB_USERNAME:lareira}
+    password: ${DB_PASSWORD}
     keep-last: 30
     fail-import-on-error: false

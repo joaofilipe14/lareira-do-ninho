@@ -159,10 +159,14 @@ public class TransacaoService {
 
             Categoria cat = null;
             if (p.categoriaId() != null) {
-                cat = em.find(Categoria.class, p.categoriaId());
-                if (cat == null) {
-                    throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Categoria não encontrada: " + p.categoriaId());
-                }
+                cat = em.createQuery(
+                                "SELECT c FROM Categoria c WHERE c.id = :catId AND (c.agregado IS NULL OR c.agregado.id = :agregadoId)",
+                                Categoria.class)
+                        .setParameter("catId", p.categoriaId())
+                        .setParameter("agregadoId", user.agregadoId())
+                        .getResultStream()
+                        .findFirst()
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Categoria não encontrada: " + p.categoriaId()));
             }
 
             String tipo = (p.tipoMovimento() != null && !p.tipoMovimento().isBlank())
@@ -172,6 +176,10 @@ public class TransacaoService {
             String desc = (p.descricao() != null && !p.descricao().isBlank())
                     ? p.descricao().trim()
                     : original.getDescricao() + " (parte " + (i + 1) + "/" + req.parcelas().size() + ")";
+
+            String etiquetas = (p.etiquetas() != null)
+                    ? (p.etiquetas().trim().isEmpty() ? null : p.etiquetas().trim())
+                    : original.getEtiquetas();
 
             String sufixo = "#split" + (i + 1);
             String hashParcela = construirHashSplit(hashOriginal, original.getId(), sufixo);
@@ -189,7 +197,7 @@ public class TransacaoService {
                     .ePartilhado(original.getEPartilhado())
                     .visibilidade(original.getVisibilidade())
                     .visivelApos(original.getVisivelApos())
-                    .etiquetas(p.etiquetas() != null ? p.etiquetas() : original.getEtiquetas())
+                    .etiquetas(etiquetas)
                     .hashImportacao(hashParcela)
                     .build();
 

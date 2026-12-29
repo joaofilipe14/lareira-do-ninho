@@ -5,7 +5,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pt.lareiradoninho.domain.Conta;
 import pt.lareiradoninho.domain.Transacao;
+import pt.lareiradoninho.dto.DashboardRestanteDto;
 import pt.lareiradoninho.dto.DashboardResumoDto;
+import pt.lareiradoninho.dto.DespesaFixaDto;
 import pt.lareiradoninho.dto.GastoCategoriaGraficoDto;
 import pt.lareiradoninho.repository.ContaRepository;
 import pt.lareiradoninho.security.UtilizadorAutenticado;
@@ -29,6 +31,7 @@ public class DashboardService {
 
     private final ContaRepository contaRepository;
     private final PeriodoFinanceiroHelper periodoHelper;
+    private final DespesaFixaService despesaFixaService;
 
     @PersistenceContext
     private final EntityManager em;
@@ -127,6 +130,94 @@ public class DashboardService {
                 diasRestantes,
                 contasDto,
                 ultimasTransacoes
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public DashboardRestanteDto obterRestanteMes(UtilizadorAutenticado user) {
+        Long agregadoId = user.agregadoId();
+        LocalDate hoje = LocalDate.now(PeriodoFinanceiroHelper.LISBOA);
+        YearMonth mesAtual = YearMonth.from(hoje);
+        var janelaMes = periodoHelper.janelaAmplaMes(mesAtual.getYear(), mesAtual.getMonthValue());
+
+        List<Transacao> candidatas = em.createQuery(
+                        "SELECT t FROM Transacao t " +
+                                "WHERE t.agregado.id = :agregadoId " +
+                                "AND t.dataTransacao >= :inicio AND t.dataTransacao < :fimExclusivo " +
+                                "AND t.tipoMovimento IN ('RECEITA', 'DESPESA')", Transacao.class)
+                .setParameter("agregadoId", agregadoId)
+                .setParameter("inicio", janelaMes.inicio())
+                .setParameter("fimExclusivo", janelaMes.fimExclusivo())
+                .getResultList();
+
+        BigDecimal receitasMes = BigDecimal.ZERO;
+        BigDecimal gastoVariavelAteHoje = BigDecimal.ZERO;
+        BigDecimal gastoUnicoMes = BigDecimal.ZERO;
+
+        for (Transacao t : candidatas) {
+            YearMonth ref = periodoHelper.mesReferencia(t.getDataTransacao(), t.getTipoMovimento());
+            if (!ref.equals(mesAtual)) continue;
+
+            if ("RECEITA".equalsIgnoreCase(t.getTipoMovimento())) {
+                receitasMes = receitasMes.add(t.getValor());
+            } else if ("DESPESA".equalsIgnoreCase(t.getTipoMovimento())) {
+                LocalDate dataTx = t.getDataTransacao().atZoneSameInstant(PeriodoFinanceiroHelper.LISBOA).toLocalDate();
+                if (dataTx.isAfter(hoje)) continue;
+
+                BigDecimal abs = t.getValor().abs();
+                boolean ehUnico = t.getEtiquetas() != null
+                        && java.util.Arrays.stream(t.getEtiquetas().split(","))
+                        .map(s -> s.trim().toLowerCase(java.util.Locale.ROOT))
+                        .anyMatch("unico"::equals);
+
+                if (ehUnico) {
+                    gastoUnicoMes = gastoUnicoMes.add(abs);
+                } else {
+                    gastoVariavelAteHoje = gastoVariavelAteHoje.add(abs);
+                }
+            }
+        }
+
+        List<DespesaFixaDto> aPagarAteFimMes = despesaFixaService
+                .listarPorPagarNoMes(agregadoId, mesAtual.getYear(), mesAtual.getMonthValue());
+
+        BigDecimal fixasPorPagarMes = aPagarAteFimMes.stream()
+                .map(d -> d.valor() != null ? d.valor().abs() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal contribuicaoCofresMes = BigDecimal.ZERO;
+        BigDecimal rendimentoPrevistoMes = receitasMes;
+
+        BigDecimal restante = rendimentoPrevistoMes
+                .subtract(gastoVariavelAteHoje)
+                .subtract(fixasPorPagarMes)
+                .subtract(contribuicaoCofresMes);
+
+        int diasRestantes = Math.max(1, (int) ChronoUnit.DAYS.between(hoje, mesAtual.atEndOfMonth()) + 1);
+        BigDecimal porDia = restante.divide(BigDecimal.valueOf(diasRestantes), 2, RoundingMode.HALF_UP);
+
+        String estadoRitmo;
+        if (restante.compareTo(BigDecimal.ZERO) <= 0 || porDia.compareTo(BigDecimal.ZERO) <= 0) {
+            estadoRitmo = "VERMELHO";
+        } else if (porDia.compareTo(new BigDecimal("25.00")) < 0) {
+            estadoRitmo = "AMARELO";
+        } else {
+            estadoRitmo = "VERDE";
+        }
+
+        return new DashboardRestanteDto(
+                mesAtual.getYear(),
+                mesAtual.getMonthValue(),
+                rendimentoPrevistoMes,
+                gastoVariavelAteHoje,
+                gastoUnicoMes,
+                fixasPorPagarMes,
+                contribuicaoCofresMes,
+                restante,
+                porDia,
+                diasRestantes,
+                estadoRitmo,
+                aPagarAteFimMes
         );
     }
 

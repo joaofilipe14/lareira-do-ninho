@@ -185,7 +185,7 @@ public class ImportacaoCsvService {
                     int seq = ocorrenciasNoFicheiro.merge(chaveBase, 1, Integer::sum);
                     String hash = gerarHash(chaveBase + "#" + seq);
 
-                    if (transacaoRepository.existsByHashImportacao(hash)) {
+                    if (jaFoiImportadoOuDividido(hash)) {
                         duplicados++;
                         continue;
                     }
@@ -285,7 +285,7 @@ public class ImportacaoCsvService {
                     int seq = ocorrenciasNoFicheiro.merge(chaveBase, 1, Integer::sum);
                     String hash = gerarHash(chaveBase + "#" + seq);
 
-                    if (transacaoRepository.existsByHashImportacao(hash)) {
+                    if (jaFoiImportadoOuDividido(hash)) {
                         duplicados++;
                         continue;
                     }
@@ -444,6 +444,11 @@ public class ImportacaoCsvService {
     private String gerarHash(String base) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         return HexFormat.of().formatHex(digest.digest(base.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    private boolean jaFoiImportadoOuDividido(String hash) {
+        return transacaoRepository.existsByHashImportacao(hash)
+                || transacaoRepository.existsByHashImportacaoStartingWith(hash + "#split");
     }
 
     private static final List<RegraCategoria> REGRAS_CATEGORIA = List.of(

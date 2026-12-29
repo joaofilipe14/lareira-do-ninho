@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import pt.lareiradoninho.dto.DashboardRestanteDto;
 import pt.lareiradoninho.dto.DashboardResumoDto;
 import pt.lareiradoninho.dto.GastoCategoriaGraficoDto;
 import pt.lareiradoninho.security.UtilizadorAutenticado;
@@ -34,5 +35,10 @@ public class DashboardController {
         LocalDate hoje = LocalDate.now(ZoneId.of("Europe/Lisbon"));
         int anoAlvo = ano != null ? ano : hoje.getYear();
         return dashboardService.gastosPorCategoria(user, anoAlvo, mes);
+    }
+
+    @GetMapping("/restante")
+    public DashboardRestanteDto obterRestante(@AuthenticationPrincipal UtilizadorAutenticado user) {
+        return dashboardService.obterRestanteMes(user);
     }
 }
